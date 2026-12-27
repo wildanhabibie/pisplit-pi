@@ -1,0 +1,14 @@
+{
+  "name": "pisplit-pi",
+  "version": "1.0.0",
+  "description": "PiSplit — Global Group Bill Splitter, QR Share & Instant Pi Settlement App for Pi Network (Pi Next Hackathon)",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/pisplit.test.mjs"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4"
+  }
+}

@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>PiSplit — Group Bill Splitter &amp; Instant Pi Settlement</title>
+  <meta name="description" content="Split group bills, scan QR codes, and settle instantly in Pi with minimal transfers." />
+  <link rel="icon" type="image/png" href="/logo.png" />
+  <script src="https://sdk.minepi.com/pi-sdk.js"></script>
+  <style>
+    :root {
+      --bg: #0b0717;
+      --surface: #150e2b;
+      --surface-2: #1f153d;
+      --border: #332260;
+      --text: #f5f3ff;
+      --muted: #a99bc9;
+      --gold: #f59e0b;
+      --gold-soft: rgba(245, 158, 11, 0.14);
+      --purple: #8b5cf6;
+      --green: #10b981;
+      --red: #f43f5e;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #1f1242 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 48px;
+    }
+    .wrap { max-width: 520px; margin: 0 auto; padding: 14px 14px 32px; }
+    header {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 12px 14px; background: rgba(21, 14, 43, 0.9);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      backdrop-filter: blur(10px); position: sticky; top: 10px; z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand img { width: 38px; height: 38px; border-radius: 10px; border: 1px solid rgba(245,158,11,0.4); }
+    .brand h1 { margin: 0; font-size: 1.08rem; letter-spacing: 0.2px; }
+    .brand small { display: block; font-size: 0.72rem; color: var(--muted); }
+    button {
+      font: inherit; font-weight: 600; border: 0; border-radius: 11px;
+      padding: 9px 13px; cursor: pointer; transition: transform 0.12s, opacity 0.12s;
+    }
+    button:active { transform: scale(0.97); }
+    .btn-gold { background: linear-gradient(135deg, #f59e0b, #fbbf24); color: #1b102f; }
+    .btn-purple { background: linear-gradient(135deg, #7c3aed, #8b5cf6); color: #fff; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-green { background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4); }
+    .btn-sm { padding: 6px 10px; font-size: 0.8rem; border-radius: 9px; }
+
+    .banner {
+      margin-top: 12px; padding: 10px 12px; border-radius: 12px; font-size: 0.8rem;
+      background: var(--gold-soft); border: 1px solid rgba(245,158,11,0.35); color: #fde68a;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .card {
+      margin-top: 14px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 15px;
+    }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .card-head h2 { margin: 0; font-size: 0.96rem; color: #ede9fe; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px; font-size: 0.74rem;
+      padding: 4px 9px; border-radius: 999px; background: var(--surface-2);
+      border: 1px solid var(--border); color: var(--muted);
+    }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+    .stat { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px; text-align: center; }
+    .stat b { display: block; font-size: 1.05rem; color: var(--gold); }
+    .stat span { font-size: 0.72rem; color: var(--muted); }
+
+    select, input {
+      width: 100%; background: #0e0920; color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 0.9rem;
+    }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin: 10px 0 4px; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row > * { flex: 1; }
+
+    .list { display: flex; flex-direction: column; gap: 8px; }
+    .item {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 11px 12px; display: flex; align-items: center;
+      justify-content: space-between; gap: 10px;
+    }
+    .item-title { font-weight: 600; font-size: 0.9rem; }
+    .item-sub { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
+    .amt-pos { color: var(--green); font-weight: 700; }
+    .amt-neg { color: var(--red); font-weight: 700; }
+    .amt-gold { color: var(--gold); font-weight: 700; }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px;
+      border-radius: 999px; background: #140d29; border: 1px solid var(--border);
+      font-size: 0.78rem; cursor: pointer; user-select: none;
+    }
+    .chip input { width: auto; margin: 0; }
+
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(6, 3, 15, 0.8);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 380px; background: var(--surface); border: 1px solid var(--gold);
+      border-radius: 20px; padding: 18px; text-align: center;
+    }
+    .modal h3 { margin: 0 0 6px; color: var(--gold); }
+    .modal p { margin: 0 0 12px; font-size: 0.82rem; color: var(--muted); word-break: break-all; }
+    .qr-box {
+      background: #ffffff; border-radius: 14px; padding: 12px; display: inline-block;
+      margin: 4px auto 12px; width: 220px; height: 220px;
+    }
+    .qr-box img { width: 100%; height: 100%; display: block; }
+    .toast {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      background: #1f153d; border: 1px solid var(--gold); color: #fef3c7;
+      padding: 10px 16px; border-radius: 12px; font-size: 0.84rem;
+      display: none; z-index: 60; max-width: 92vw; text-align: center;
+    }
+    footer {
+      margin-top: 22px; text-align: center; font-size: 0.76rem; color: var(--muted);
+    }
+    footer a { color: #c4b5fd; text-decoration: none; margin: 0 8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <img src="/logo.png" alt="PiSplit Logo" />
+        <div>
+          <h1>PiSplit</h1>
+          <small>Bill Splitter &amp; Instant Pi Settlement</small>
+        </div>
+      </div>
+      <button id="btnAuth" class="btn-gold btn-sm">Sign in with Pi</button>
+    </header>
+
+    <div class="banner" id="modeBanner">
+      <span id="modeText">PiNet / Browser Ready — Sign in with Pi in Pi Browser for live Pi payments.</span>
+      <button class="btn-ghost btn-sm" id="btnGroupQr">QR Share</button>
+    </div>
+
+    <!-- Group Selector -->
+    <div class="card">
+      <div class="card-head">
+        <h2>Active Group</h2>
+        <button class="btn-purple btn-sm" id="btnToggleNewGroup">+ New Group</button>
+      </div>
+      <div class="row">
+        <select id="groupSelect"></select>
+        <button class="btn-ghost btn-sm" style="flex:0 0 auto" id="btnCopyLink">Copy Link</button>
+      </div>
+
+      <div id="newGroupBox" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--border)">
+        <label>Group Name</label>
+        <input id="ngName" placeholder="e.g., Tokyo Trip or Office Coffee" />
+        <label>Members (comma-separated Pi usernames)</label>
+        <input id="ngMembers" placeholder="@wildan, @alex, @maya" />
+        <button class="btn-gold" style="width:100%; margin-top:10px" id="btnCreateGroup">Create Group</button>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><b id="statTotal">0 π</b><span>Total Spent</span></div>
+        <div class="stat"><b id="statMembers">0</b><span>Members</span></div>
+        <div class="stat"><b id="statTransfers">0</b><span>Min Transfers</span></div>
+      </div>
+    </div>
+
+    <!-- Minimal Settlement Plan -->
+    <div class="card">
+      <div class="card-head">
+        <h2>Smart Settlement Plan</h2>
+        <span class="pill">Min-Cash-Flow</span>
+      </div>
+      <div id="transfersList" class="list"></div>
+    </div>
+
+    <!-- Add Expense -->
+    <div class="card">
+      <div class="card-head">
+        <h2>Add Expense</h2>
+        <span class="pill">Auto-Split</span>
+      </div>
+      <label>Description</label>
+      <input id="expTitle" placeholder="e.g., Dinner, Taxi, Hotel" />
+      <div class="row">
+        <div>
+          <label>Amount (Pi)</label>
+          <input id="expAmount" type="number" step="0.01" min="0.01" placeholder="4.50" />
+        </div>
+        <div>
+          <label>Paid By</label>
+          <select id="expPaidBy"></select>
+        </div>
+      </div>
+      <label>Split Equally Among</label>
+      <div id="splitChips" class="chips"></div>
+      <button class="btn-purple" style="width:100%; margin-top:12px" id="btnAddExp">Add Expense to Group</button>
+    </div>
+
+    <!-- Member Balances -->
+    <div class="card">
+      <div class="card-head">
+        <h2>Net Balances</h2>
+        <span class="pill" id="settledCount">0 settled</span>
+      </div>
+      <div id="balancesList" class="list"></div>
+    </div>
+
+    <!-- Expenses History -->
+    <div class="card">
+      <div class="card-head">
+        <h2>Expenses &amp; Receipts</h2>
+        <span class="pill" id="expCount">0 items</span>
+      </div>
+      <div id="expensesList" class="list"></div>
+    </div>
+
+    <footer>
+      PiSplit · Built for Pi Network Pioneers<br />
+      <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a> · <a href="/api/health" target="_blank">Status</a>
+    </footer>
+  </div>
+
+  <!-- QR Code Modal -->
+  <div class="modal-bg" id="qrModal">
+    <div class="modal">
+      <h3 id="qrTitle">Scan with Phone / Pi Browser</h3>
+      <p id="qrSub"></p>
+      <div class="qr-box"><img id="qrImg" alt="Scannable QR Code" /></div>
+      <div class="row">
+        <button class="btn-gold" id="btnQrCopy">Copy Link</button>
+        <button class="btn-ghost" id="btnQrClose">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const state = {
+      user: null,
+      groups: [],
+      activeId: null,
+      inPiBrowser: false,
+      qrUrl: "",
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg) {
+      const t = $("toast");
+      t.textContent = msg;
+      t.style.display = "block";
+      clearTimeout(showToast._tm);
+      showToast._tm = setTimeout(() => { t.style.display = "none"; }, 3400);
+    }
+
+    function initPiSdk() {
+      try {
+        if (window.Pi) {
+          window.Pi.init({ version: "2.0", sandbox: false });
+          state.inPiBrowser = /PiBrowser/i.test(navigator.userAgent);
+        }
+      } catch (e) {
+        console.warn("Pi.init skipped:", e);
+      }
+    }
+
+    async function signInWithPi() {
+      if (!window.Pi) {
+        showToast("Pi SDK unavailable — using PiNet Preview mode.");
+        return;
+      }
+      try {
+        const auth = await window.Pi.authenticate(["username", "payments"], async (incompletePayment) => {
+          if (incompletePayment?.identifier && incompletePayment?.transaction?.txid) {
+            await fetch("/api/pi/payments/complete", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                paymentId: incompletePayment.identifier,
+                txid: incompletePayment.transaction.txid,
+              }),
+            });
+          }
+        });
+        state.user = auth.user;
+        $("btnAuth").textContent = "@" + auth.user.username;
+        $("modeText").textContent = `Signed in via Pi Auth as @${auth.user.username} — Live Pi Payments ready!`;
+        // Verify token server-side
+        fetch("/api/pi/me", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ accessToken: auth.accessToken }),
+        }).catch(() => {});
+        showToast(`Welcome @${auth.user.username}!`);
+      } catch (err) {
+        showToast("Open in Pi Browser for live Pi Auth. Preview mode remains active.");
+      }
+    }
+
+    function openQrModal(title, subtitle, url) {
+      state.qrUrl = url;
+      $("qrTitle").textContent = title;
+      $("qrSub").textContent = subtitle;
+      $("qrImg").src = `/api/qr.svg?text=${encodeURIComponent(url)}`;
+      $("qrModal").classList.add("open");
+    }
+
+    function getActiveGroup() {
+      return state.groups.find((g) => g.id === state.activeId) || state.groups[0] || null;
+    }
+
+    async function loadGroups(selectId) {
+      const res = await fetch("/api/groups");
+      const data = await res.json();
+      state.groups = data.groups || [];
+      const urlGroup = new URLSearchParams(location.search).get("group");
+      if (selectId && state.groups.some((g) => g.id === selectId)) state.activeId = selectId;
+      else if (urlGroup && state.groups.some((g) => g.id === urlGroup)) state.activeId = urlGroup;
+      else if (!state.activeId && state.groups.length) state.activeId = state.groups[0].id;
+      render();
+    }
+
+    async function settleTransfer(tr) {
+      const g = getActiveGroup();
+      if (!g) return;
+
+      // Live Pi Browser payment flow
+      if (window.Pi && state.user) {
+        try {
+          await window.Pi.createPayment(
+            {
+              amount: Number(tr.amount),
+              memo: `PiSplit: ${g.name} (${tr.from} -> ${tr.to})`,
+              metadata: { groupId: g.id, from: tr.from, to: tr.to, amount: tr.amount },
+            },
+            {
+              onReadyForServerApproval: async (paymentId) => {
+                await fetch("/api/pi/payments/approve", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ paymentId, groupId: g.id, from: tr.from, to: tr.to, amount: tr.amount }),
+                });
+              },
+              onReadyForServerCompletion: async (paymentId, txid) => {
+                await fetch("/api/pi/payments/complete", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ paymentId, txid, groupId: g.id, from: tr.from, to: tr.to, amount: tr.amount }),
+                });
+                showToast(`Settled ${tr.amount} π on Pi Blockchain!`);
+                await loadGroups(g.id);
+              },
+              onCancel: () => showToast("Pi payment cancelled."),
+              onError: (e) => showToast("Pi payment error: " + (e?.message || e)),
+            }
+          );
+          return;
+        } catch (err) {
+          showToast("Live Pi payment requires Pi Browser. Recording preview settlement...");
+        }
+      }
+
+      // PiNet / Browser preview settlement
+      const res = await fetch(`/api/groups/${encodeURIComponent(g.id)}/settle`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ from: tr.from, to: tr.to, amount: tr.amount }),
+      });
+      if (res.ok) {
+        showToast(`Recorded ${tr.amount} π settlement (${tr.from} → ${tr.to})`);
+        await loadGroups(g.id);
+      }
+    }
+
+    function render() {
+      const sel = $("groupSelect");
+      sel.innerHTML = "";
+      for (const g of state.groups) {
+        const opt = document.createElement("option");
+        opt.value = g.id;
+        opt.textContent = g.name;
+        if (g.id === state.activeId) opt.selected = true;
+        sel.appendChild(opt);
+      }
+
+      const g = getActiveGroup();
+      if (!g) return;
+
+      $("statTotal").textContent = `${g.totalSpent} π`;
+      $("statMembers").textContent = String(g.members.length);
+      $("statTransfers").textContent = String(g.transfers.length);
+      $("settledCount").textContent = `${(g.settlements || []).length} settled`;
+      $("expCount").textContent = `${g.expenses.length} items`;
+
+      // PaidBy select + Split checkboxes
+      const paidSel = $("expPaidBy");
+      paidSel.innerHTML = "";
+      const chips = $("splitChips");
+      chips.innerHTML = "";
+      for (const m of g.members) {
+        const opt = document.createElement("option");
+        opt.value = m;
+        opt.textContent = m;
+        paidSel.appendChild(opt);
+
+        const lbl = document.createElement("label");
+        lbl.className = "chip";
+        lbl.innerHTML = `<input type="checkbox" value="${m}" checked /> <span>${m}</span>`;
+        chips.appendChild(lbl);
+      }
+
+      // Transfers
+      const tList = $("transfersList");
+      tList.innerHTML = "";
+      if (g.transfers.length === 0) {
+        tList.innerHTML = `<div class="item"><div><div class="item-title" style="color:var(--green)">All Settled!</div><div class="item-sub">Zero outstanding Pi balances in this group.</div></div></div>`;
+      } else {
+        for (const tr of g.transfers) {
+          const div = document.createElement("div");
+          div.className = "item";
+          const payUrl = `${location.origin}/?group=${encodeURIComponent(g.id)}&pay=${encodeURIComponent(tr.amount)}&from=${encodeURIComponent(tr.from)}&to=${encodeURIComponent(tr.to)}`;
+          div.innerHTML = `
+            <div>
+              <div class="item-title">${tr.from} → ${tr.to}</div>
+              <div class="item-sub amt-gold">${tr.amount} π due</div>
+            </div>
+            <div style="display:flex; gap:6px">
+              <button class="btn-ghost btn-sm" data-qr="1">QR</button>
+              <button class="btn-gold btn-sm" data-pay="1">Pay π</button>
+            </div>
+          `;
+          div.querySelector("[data-qr]").onclick = () =>
+            openQrModal(`Pay ${tr.amount} π`, `${tr.from} → ${tr.to} (${g.name})`, payUrl);
+          div.querySelector("[data-pay]").onclick = () => settleTransfer(tr);
+          tList.appendChild(div);
+        }
+      }
+
+      // Balances
+      const bList = $("balancesList");
+      bList.innerHTML = "";
+      for (const [user, bal] of Object.entries(g.balances)) {
+        const cls = bal > 0.0001 ? "amt-pos" : bal < -0.0001 ? "amt-neg" : "item-sub";
+        const sign = bal > 0 ? "+" : "";
+        const div = document.createElement("div");
+        div.className = "item";
+        div.innerHTML = `<div class="item-title">${user}</div><div class="${cls}">${sign}${bal} π</div>`;
+        bList.appendChild(div);
+      }
+
+      // Expenses
+      const eList = $("expensesList");
+      eList.innerHTML = "";
+      if (g.expenses.length === 0) {
+        eList.innerHTML = `<div class="item"><div class="item-sub">No expenses yet. Add the first bill above!</div></div>`;
+      } else {
+        for (const exp of [...g.expenses].reverse()) {
+          const div = document.createElement("div");
+          div.className = "item";
+          div.innerHTML = `
+            <div>
+              <div class="item-title">${exp.title}</div>
+              <div class="item-sub">Paid by ${exp.paidBy} · split ${exp.splitAmong.length} ways</div>
+            </div>
+            <div class="amt-gold">${exp.amount} π</div>
+          `;
+          eList.appendChild(div);
+        }
+      }
+    }
+
+    $("btnAuth").onclick = signInWithPi;
+    $("groupSelect").onchange = (e) => { state.activeId = e.target.value; render(); };
+    $("btnToggleNewGroup").onclick = () => {
+      const box = $("newGroupBox");
+      box.style.display = box.style.display === "none" ? "block" : "none";
+    };
+    $("btnCreateGroup").onclick = async () => {
+      const name = $("ngName").value.trim();
+      const members = $("ngMembers").value.split(",").map((s) => s.trim()).filter(Boolean);
+      const res = await fetch("/api/groups", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, members, createdBy: state.user ? "@" + state.user.username : members[0] }),
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.error || "Failed to create group");
+      $("ngName").value = "";
+      $("ngMembers").value = "";
+      $("newGroupBox").style.display = "none";
+      showToast(`Created group "${data.group.name}"!`);
+      await loadGroups(data.group.id);
+    };
+    $("btnAddExp").onclick = async () => {
+      const g = getActiveGroup();
+      if (!g) return;
+      const title = $("expTitle").value.trim();
+      const amount = Number($("expAmount").value);
+      const paidBy = $("expPaidBy").value;
+      const splitAmong = [...$("splitChips").querySelectorAll("input:checked")].map((i) => i.value);
+      const res = await fetch(`/api/groups/${encodeURIComponent(g.id)}/expenses`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, amount, paidBy, splitAmong }),
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.error || "Invalid expense");
+      $("expTitle").value = "";
+      $("expAmount").value = "";
+      showToast(`Added "${title}" (${amount} π)`);
+      await loadGroups(g.id);
+    };
+    $("btnGroupQr").onclick = () => {
+      const g = getActiveGroup();
+      if (!g) return;
+      const url = `${location.origin}/?group=${encodeURIComponent(g.id)}`;
+      openQrModal(`Share "${g.name}"`, url, url);
+    };
+    $("btnCopyLink").onclick = async () => {
+      const g = getActiveGroup();
+      if (!g) return;
+      const url = `${location.origin}/?group=${encodeURIComponent(g.id)}`;
+      try { await navigator.clipboard.writeText(url); showToast("Group link copied!"); } catch { showToast(url); }
+    };
+    $("btnQrCopy").onclick = async () => {
+      try { await navigator.clipboard.writeText(state.qrUrl); showToast("QR link copied!"); } catch { showToast(state.qrUrl); }
+    };
+    $("btnQrClose").onclick = () => $("qrModal").classList.remove("open");
+    $("qrModal").onclick = (e) => { if (e.target === $("qrModal")) $("qrModal").classList.remove("open"); };
+
+    initPiSdk();
+    loadGroups();
+  </script>
+</body>
+</html>
